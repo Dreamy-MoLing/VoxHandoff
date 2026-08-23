@@ -51,6 +51,10 @@ void main() {
 
     await tester.tap(find.text('Open settings'));
     await tester.pumpAndSettle();
+    // STT 表单收进默认折叠的「语音识别 STT」分组；先展开再操作。
+    await tester.tap(find.byKey(const Key('voice-section-stt')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('stt-provider-kind')));
     await tester.tap(find.byKey(const Key('stt-provider-kind')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('已同意的 HTTPS 来源（Android）').last);
@@ -142,7 +146,12 @@ void main() {
       );
 
       expect(find.text('使用 Hermes 对话（Chat Completions）'), findsOneWidget);
-      expect(find.text('本地 faster-whisper STT'), findsOneWidget);
+
+      // STT 表单收进折叠分组，展开后确认来源下拉与测试按钮仍可达。
+      await tester.tap(find.byKey(const Key('voice-section-stt')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('stt-provider-kind')));
+      expect(find.text('语音识别 STT'), findsOneWidget);
       expect(find.text('本地 Piper TTS'), findsOneWidget);
       expect(find.text('配置 Direct LLM 接口'), findsOneWidget);
       expect(find.byKey(const Key('gateway-import-ca-button')), findsOneWidget);

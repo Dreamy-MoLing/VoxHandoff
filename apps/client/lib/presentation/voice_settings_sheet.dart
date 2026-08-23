@@ -274,183 +274,215 @@ class _VoiceSettingsSheetState extends ConsumerState<_VoiceSettingsSheet> {
                 ],
               ),
               const Divider(height: 28),
-              const Text(
-                '本地 faster-whisper STT',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              DropdownButtonFormField<SttProviderKind>(
-                key: const Key('stt-provider-kind'),
-                initialValue: selectedSttKind,
-                decoration: const InputDecoration(labelText: 'STT 来源'),
-                items: const [
-                  DropdownMenuItem(
-                    value: SttProviderKind.disabled,
-                    child: Text('已禁用'),
-                  ),
-                  DropdownMenuItem(
-                    value: SttProviderKind.bundledFasterWhisper,
-                    child: Text('本地 faster-whisper STT'),
-                  ),
-                  DropdownMenuItem(
-                    value: SttProviderKind.remoteHttps,
-                    child: Text('已同意的 HTTPS 来源（Android）'),
+              ExpansionTile(
+                key: const Key('voice-section-stt'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                title: const Text(
+                  '语音识别 STT',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('来源、麦克风与远程披露配置。'),
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        '本地 faster-whisper STT',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      DropdownButtonFormField<SttProviderKind>(
+                        key: const Key('stt-provider-kind'),
+                        initialValue: selectedSttKind,
+                        decoration: const InputDecoration(labelText: 'STT 来源'),
+                        items: const [
+                          DropdownMenuItem(
+                            value: SttProviderKind.disabled,
+                            child: Text('已禁用'),
+                          ),
+                          DropdownMenuItem(
+                            value: SttProviderKind.bundledFasterWhisper,
+                            child: Text('本地 faster-whisper STT'),
+                          ),
+                          DropdownMenuItem(
+                            value: SttProviderKind.remoteHttps,
+                            child: Text('已同意的 HTTPS 来源（Android）'),
+                          ),
+                        ],
+                        onChanged: (kind) {
+                          if (kind == null) return;
+                          setState(() {
+                            _sttKindDirty = true;
+                            _selectedSttKind = kind;
+                            if (kind != SttProviderKind.remoteHttps) {
+                              _remoteSttConsent = false;
+                            }
+                          });
+                        },
+                      ),
+                      Text(
+                        remoteSttEnabled
+                            ? '音频会暂存在内存中，只有在停止录音并接受此来源的完整披露后才会上传。'
+                            : '本地选项只探测版本化的 sidecar 接口，不会下载模型，也不会接受此表单发出的命令。',
+                      ),
+                      const SizedBox(height: 8),
+                      if (_microphones.isEmpty)
+                        Text(
+                          _microphoneLoadMessage ?? '麦克风：系统默认（此平台未提供可选的输入设备）。',
+                        )
+                      else
+                        DropdownButtonFormField<String?>(
+                          initialValue: settings.microphoneId,
+                          decoration: const InputDecoration(labelText: '麦克风'),
+                          items: [
+                            const DropdownMenuItem<String?>(
+                              value: null,
+                              child: Text('系统默认'),
+                            ),
+                            for (final microphone in _microphones)
+                              DropdownMenuItem<String?>(
+                                value: microphone.id,
+                                child: Text(microphone.label),
+                              ),
+                          ],
+                          onChanged: (value) => ref
+                              .read(voiceProviderSettingsProvider.notifier)
+                              .saveMicrophoneId(value),
+                        ),
+                      const SizedBox(height: 8),
+                      if (sttEnabled)
+                        TextField(
+                          controller: _sttLanguage,
+                          decoration: InputDecoration(
+                            labelText: 'STT 语言',
+                            helperText: remoteSttEnabled
+                                ? '会作为元数据发送给指定的 HTTPS 来源。'
+                                : '会传给本地 sidecar，例如 zh 或 en。',
+                          ),
+                        ),
+                      if (localSttEnabled)
+                        TextField(
+                          controller: _sttModelPath,
+                          decoration: const InputDecoration(
+                            labelText: '本地 faster-whisper 模型目录',
+                            helperText: '必须是已存在的绝对路径；不允许下载模型。',
+                          ),
+                        ),
+                      if (remoteSttEnabled) ...[
+                        TextField(
+                          controller: _remoteSttOrigin,
+                          onChanged: (_) => _invalidateRemoteSttConsent(),
+                          keyboardType: TextInputType.url,
+                          decoration: const InputDecoration(
+                            labelText: '远程 HTTPS 地址',
+                            helperText:
+                                '必须是精确的 https://host 根地址；会拒绝重定向、路径、查询参数和片段。',
+                          ),
+                        ),
+                        TextField(
+                          controller: _remoteSttToken,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: '远程来源令牌',
+                            helperText: '单独存储在操作系统安全存储中，绝不会包含在设置诊断中。',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          key: const Key('remote-stt-fetch-disclosure-button'),
+                          onPressed: _remoteSttDisclosurePending
+                              ? null
+                              : _fetchRemoteSttDisclosure,
+                          icon: const Icon(Icons.download_outlined),
+                          label: Text(
+                            _remoteSttDisclosurePending ? '正在获取披露…' : '获取披露',
+                          ),
+                        ),
+                        if (_remoteSttDisclosureError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              _remoteSttDisclosureError!,
+                              key: const Key('remote-stt-disclosure-error'),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ExpansionTile(
+                          key: const Key('remote-stt-advanced-disclosure'),
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: const EdgeInsets.only(bottom: 8),
+                          title: const Text('高级来源披露'),
+                          subtitle: const Text('由来源声明自动填充。'),
+                          children: [
+                            TextField(
+                              controller: _remoteSttProviderId,
+                              onChanged: (_) => _invalidateRemoteSttConsent(),
+                              decoration: const InputDecoration(
+                                labelText: '远程来源 ID',
+                                helperText: '仅用于选择安全令牌的不透明 ID。',
+                              ),
+                            ),
+                            TextField(
+                              controller: _remoteSttTlsPolicy,
+                              onChanged: (_) => _invalidateRemoteSttConsent(),
+                              decoration: const InputDecoration(
+                                labelText: 'TLS 策略披露',
+                              ),
+                            ),
+                            TextField(
+                              controller: _remoteSttRetentionPolicy,
+                              onChanged: (_) => _invalidateRemoteSttConsent(),
+                              decoration: const InputDecoration(
+                                labelText: '保留策略披露',
+                              ),
+                            ),
+                            TextField(
+                              controller: _remoteSttRevision,
+                              onChanged: (_) => _invalidateRemoteSttConsent(),
+                              decoration: const InputDecoration(
+                                labelText: '来源契约版本',
+                              ),
+                            ),
+                          ],
+                        ),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _remoteSttConsent,
+                          onChanged: (value) => setState(
+                            () => _remoteSttConsent = value ?? false,
+                          ),
+                          title: const Text('我同意按这份完整披露上传'),
+                          subtitle: const Text(
+                            '更改地址、TLS、保留策略、流式设置或版本后，需要重新同意。',
+                          ),
+                        ),
+                      ],
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton(
+                          onPressed: _saveStt,
+                          child: const Text('保存 STT 设置'),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _TestRow(
+                        label: '测试 STT 就绪状态',
+                        status: state.sttTest,
+                        onTest:
+                            sttEnabled &&
+                                state.sttTest.phase !=
+                                    VoiceProviderTestPhase.testing
+                            ? () => ref
+                                  .read(voiceProviderSettingsProvider.notifier)
+                                  .testStt()
+                            : null,
+                      ),
+                    ],
                   ),
                 ],
-                onChanged: (kind) {
-                  if (kind == null) return;
-                  setState(() {
-                    _sttKindDirty = true;
-                    _selectedSttKind = kind;
-                    if (kind != SttProviderKind.remoteHttps) {
-                      _remoteSttConsent = false;
-                    }
-                  });
-                },
-              ),
-              Text(
-                remoteSttEnabled
-                    ? '音频会暂存在内存中，只有在停止录音并接受此来源的完整披露后才会上传。'
-                    : '本地选项只探测版本化的 sidecar 接口，不会下载模型，也不会接受此表单发出的命令。',
-              ),
-              const SizedBox(height: 8),
-              if (_microphones.isEmpty)
-                Text(_microphoneLoadMessage ?? '麦克风：系统默认（此平台未提供可选的输入设备）。')
-              else
-                DropdownButtonFormField<String?>(
-                  initialValue: settings.microphoneId,
-                  decoration: const InputDecoration(labelText: '麦克风'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('系统默认'),
-                    ),
-                    for (final microphone in _microphones)
-                      DropdownMenuItem<String?>(
-                        value: microphone.id,
-                        child: Text(microphone.label),
-                      ),
-                  ],
-                  onChanged: (value) => ref
-                      .read(voiceProviderSettingsProvider.notifier)
-                      .saveMicrophoneId(value),
-                ),
-              const SizedBox(height: 8),
-              if (sttEnabled)
-                TextField(
-                  controller: _sttLanguage,
-                  decoration: InputDecoration(
-                    labelText: 'STT 语言',
-                    helperText: remoteSttEnabled
-                        ? '会作为元数据发送给指定的 HTTPS 来源。'
-                        : '会传给本地 sidecar，例如 zh 或 en。',
-                  ),
-                ),
-              if (localSttEnabled)
-                TextField(
-                  controller: _sttModelPath,
-                  decoration: const InputDecoration(
-                    labelText: '本地 faster-whisper 模型目录',
-                    helperText: '必须是已存在的绝对路径；不允许下载模型。',
-                  ),
-                ),
-              if (remoteSttEnabled) ...[
-                TextField(
-                  controller: _remoteSttOrigin,
-                  onChanged: (_) => _invalidateRemoteSttConsent(),
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: '远程 HTTPS 地址',
-                    helperText: '必须是精确的 https://host 根地址；会拒绝重定向、路径、查询参数和片段。',
-                  ),
-                ),
-                TextField(
-                  controller: _remoteSttToken,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: '远程来源令牌',
-                    helperText: '单独存储在操作系统安全存储中，绝不会包含在设置诊断中。',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  key: const Key('remote-stt-fetch-disclosure-button'),
-                  onPressed: _remoteSttDisclosurePending
-                      ? null
-                      : _fetchRemoteSttDisclosure,
-                  icon: const Icon(Icons.download_outlined),
-                  label: Text(_remoteSttDisclosurePending ? '正在获取披露…' : '获取披露'),
-                ),
-                if (_remoteSttDisclosureError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _remoteSttDisclosureError!,
-                      key: const Key('remote-stt-disclosure-error'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ExpansionTile(
-                  key: const Key('remote-stt-advanced-disclosure'),
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: const EdgeInsets.only(bottom: 8),
-                  title: const Text('高级来源披露'),
-                  subtitle: const Text('由来源声明自动填充。'),
-                  children: [
-                    TextField(
-                      controller: _remoteSttProviderId,
-                      onChanged: (_) => _invalidateRemoteSttConsent(),
-                      decoration: const InputDecoration(
-                        labelText: '远程来源 ID',
-                        helperText: '仅用于选择安全令牌的不透明 ID。',
-                      ),
-                    ),
-                    TextField(
-                      controller: _remoteSttTlsPolicy,
-                      onChanged: (_) => _invalidateRemoteSttConsent(),
-                      decoration: const InputDecoration(labelText: 'TLS 策略披露'),
-                    ),
-                    TextField(
-                      controller: _remoteSttRetentionPolicy,
-                      onChanged: (_) => _invalidateRemoteSttConsent(),
-                      decoration: const InputDecoration(labelText: '保留策略披露'),
-                    ),
-                    TextField(
-                      controller: _remoteSttRevision,
-                      onChanged: (_) => _invalidateRemoteSttConsent(),
-                      decoration: const InputDecoration(labelText: '来源契约版本'),
-                    ),
-                  ],
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _remoteSttConsent,
-                  onChanged: (value) =>
-                      setState(() => _remoteSttConsent = value ?? false),
-                  title: const Text('我同意按这份完整披露上传'),
-                  subtitle: const Text('更改地址、TLS、保留策略、流式设置或版本后，需要重新同意。'),
-                ),
-              ],
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton(
-                  onPressed: _saveStt,
-                  child: const Text('保存 STT 设置'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              _TestRow(
-                label: '测试 STT 就绪状态',
-                status: state.sttTest,
-                onTest:
-                    sttEnabled &&
-                        state.sttTest.phase != VoiceProviderTestPhase.testing
-                    ? () => ref
-                          .read(voiceProviderSettingsProvider.notifier)
-                          .testStt()
-                    : null,
               ),
               const Divider(height: 28),
               DropdownButtonFormField<TtsProviderKind>(
