@@ -152,10 +152,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const Key('stt-provider-kind')));
       expect(find.text('语音识别 STT'), findsOneWidget);
-      expect(find.text('本地 Piper TTS'), findsOneWidget);
       expect(find.text('配置 Direct LLM 接口'), findsOneWidget);
       expect(find.byKey(const Key('gateway-import-ca-button')), findsOneWidget);
       expect(find.text('测试 STT 就绪状态'), findsOneWidget);
+
+      // TTS 表单收进折叠分组，展开后确认开关与测试按钮仍可达。
+      await tester.tap(find.byKey(const Key('voice-section-tts')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(Switch).last);
+      expect(find.text('声音 TTS'), findsOneWidget);
       final testButton = find.widgetWithText(OutlinedButton, '测试 TTS 就绪状态');
       expect(tester.widget<OutlinedButton>(testButton).onPressed, isNull);
 

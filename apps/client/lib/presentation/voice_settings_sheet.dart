@@ -210,6 +210,35 @@ class _VoiceSettingsSheetState extends ConsumerState<_VoiceSettingsSheet> {
               ),
               const SizedBox(height: 8),
               const Text('每个来源都有独立的测试。来源测试不会记录文本、音频或凭据。'),
+              const Text(
+                '语音交互模式',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              DropdownButtonFormField<InteractionMode>(
+                key: const Key('voice-interaction-mode'),
+                initialValue: settings.interactionMode,
+                decoration: const InputDecoration(
+                  labelText: '交互模式',
+                  helperText: '通话模式在一句话预览后发送；指令模式先确认可编辑的转写文本。工作类指令始终按指令模式确认。',
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: InteractionMode.command,
+                    child: Text('指令模式（先确认）'),
+                  ),
+                  DropdownMenuItem(
+                    value: InteractionMode.call,
+                    child: Text('通话模式（预览后发送）'),
+                  ),
+                ],
+                onChanged: (mode) {
+                  if (mode == null) return;
+                  ref
+                      .read(voiceProviderSettingsProvider.notifier)
+                      .saveInteractionMode(mode);
+                },
+              ),
               const Divider(height: 28),
               ExpansionTile(
                 key: const Key('voice-section-connection'),
@@ -485,200 +514,204 @@ class _VoiceSettingsSheetState extends ConsumerState<_VoiceSettingsSheet> {
                 ],
               ),
               const Divider(height: 28),
-              DropdownButtonFormField<TtsProviderKind>(
-                initialValue: selectedTtsKind,
-                decoration: const InputDecoration(labelText: 'TTS 来源'),
-                items: const [
-                  DropdownMenuItem(
-                    value: TtsProviderKind.disabled,
-                    child: Text('已禁用'),
-                  ),
-                  DropdownMenuItem(
-                    value: TtsProviderKind.piperHttp,
-                    child: Text('本地 Piper HTTP'),
-                  ),
-                  DropdownMenuItem(
-                    value: TtsProviderKind.gptSoVits,
-                    child: Text('本地 GPT-SoVITS'),
-                  ),
-                ],
-                onChanged: (kind) {
-                  if (kind == null) return;
-                  setState(() {
-                    _ttsKindDirty = true;
-                    _selectedTtsKind = kind;
-                    if (kind != TtsProviderKind.disabled) {
-                      _lastEnabledTtsKind = kind;
-                    }
-                  });
-                },
-              ),
-              Row(
+              ExpansionTile(
+                key: const Key('voice-section-tts'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                title: const Text(
+                  '声音 TTS',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('本地 Piper / GPT-SoVITS 合成配置。'),
                 children: [
-                  Expanded(
-                    child: Text(
-                      selectedTtsKind == TtsProviderKind.gptSoVits
-                          ? '本地 GPT-SoVITS TTS'
-                          : '本地 Piper TTS',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  Switch(
-                    value: ttsEnabled,
-                    onChanged: (enabled) async {
-                      if (!enabled) {
-                        setState(() {
-                          _ttsKindDirty = true;
-                          if (tts.kind != TtsProviderKind.disabled) {
-                            _lastEnabledTtsKind = tts.kind;
-                          }
-                          _selectedTtsKind = TtsProviderKind.disabled;
-                        });
-                        await ref
-                            .read(voiceProviderSettingsProvider.notifier)
-                            .saveTts(const TtsProviderConfiguration.disabled());
-                        return;
-                      }
-                      final kind = selectedTtsKind == TtsProviderKind.disabled
-                          ? _lastEnabledTtsKind
-                          : selectedTtsKind;
-                      setState(() {
-                        _ttsKindDirty = true;
-                        _selectedTtsKind = kind;
-                      });
-                      if (kind == TtsProviderKind.gptSoVits) {
-                        await _saveGptSoVits();
-                      } else if (tts.kind == TtsProviderKind.disabled) {
-                        await _savePiper();
-                      }
-                    },
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<TtsProviderKind>(
+                        initialValue: selectedTtsKind,
+                        decoration: const InputDecoration(labelText: 'TTS 来源'),
+                        items: const [
+                          DropdownMenuItem(
+                            value: TtsProviderKind.disabled,
+                            child: Text('已禁用'),
+                          ),
+                          DropdownMenuItem(
+                            value: TtsProviderKind.piperHttp,
+                            child: Text('本地 Piper HTTP'),
+                          ),
+                          DropdownMenuItem(
+                            value: TtsProviderKind.gptSoVits,
+                            child: Text('本地 GPT-SoVITS'),
+                          ),
+                        ],
+                        onChanged: (kind) {
+                          if (kind == null) return;
+                          setState(() {
+                            _ttsKindDirty = true;
+                            _selectedTtsKind = kind;
+                            if (kind != TtsProviderKind.disabled) {
+                              _lastEnabledTtsKind = kind;
+                            }
+                          });
+                        },
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              selectedTtsKind == TtsProviderKind.gptSoVits
+                                  ? '本地 GPT-SoVITS TTS'
+                                  : '本地 Piper TTS',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          Switch(
+                            value: ttsEnabled,
+                            onChanged: (enabled) async {
+                              if (!enabled) {
+                                setState(() {
+                                  _ttsKindDirty = true;
+                                  if (tts.kind != TtsProviderKind.disabled) {
+                                    _lastEnabledTtsKind = tts.kind;
+                                  }
+                                  _selectedTtsKind = TtsProviderKind.disabled;
+                                });
+                                await ref
+                                    .read(
+                                      voiceProviderSettingsProvider.notifier,
+                                    )
+                                    .saveTts(
+                                      const TtsProviderConfiguration.disabled(),
+                                    );
+                                return;
+                              }
+                              final kind =
+                                  selectedTtsKind == TtsProviderKind.disabled
+                                  ? _lastEnabledTtsKind
+                                  : selectedTtsKind;
+                              setState(() {
+                                _ttsKindDirty = true;
+                                _selectedTtsKind = kind;
+                              });
+                              if (kind == TtsProviderKind.gptSoVits) {
+                                await _saveGptSoVits();
+                              } else if (tts.kind == TtsProviderKind.disabled) {
+                                await _savePiper();
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                      Text(
+                        piperEnabled
+                            ? 'Piper 是用户安装的本地服务。标准预设会在精确的回环地址上探测 /info，并通过 /synthesize 合成 WAV。'
+                            : 'GPT-SoVITS 是用户安装的本地服务。适配器只会向精确的回环地址发送已配置的参考音频和语言字段。',
+                      ),
+                      if (piperEnabled) ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _piperOrigin,
+                          keyboardType: TextInputType.url,
+                          decoration: const InputDecoration(
+                            labelText: 'Piper HTTP 地址',
+                          ),
+                        ),
+                        TextField(
+                          controller: _voice,
+                          decoration: const InputDecoration(
+                            labelText: '可选的声音名称',
+                          ),
+                        ),
+                        TextField(
+                          controller: _speaker,
+                          decoration: const InputDecoration(
+                            labelText: '可选的说话人名称',
+                          ),
+                        ),
+                        TextField(
+                          controller: _speakerId,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: '可选的说话人 ID',
+                          ),
+                        ),
+                        TextField(
+                          controller: _speed,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: '语速（0.5–2.0；1.0 为正常）',
+                            helperText: '数值越大语速越快；Piper length_scale 会在内部转换。',
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: _savePiper,
+                            child: const Text('保存 Piper 设置'),
+                          ),
+                        ),
+                      ],
+                      if (gptSoVitsEnabled) ...[
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _gptOrigin,
+                          keyboardType: TextInputType.url,
+                          decoration: const InputDecoration(
+                            labelText: 'GPT-SoVITS HTTP 地址',
+                          ),
+                        ),
+                        TextField(
+                          controller: _gptReferenceAudio,
+                          decoration: const InputDecoration(
+                            labelText: '参考音频路径',
+                            helperText: '必须是本地用户拥有的绝对路径。',
+                          ),
+                        ),
+                        TextField(
+                          controller: _gptPromptText,
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            labelText: '参考提示词文本',
+                          ),
+                        ),
+                        TextField(
+                          controller: _gptTextLanguage,
+                          decoration: const InputDecoration(labelText: '文本语言'),
+                        ),
+                        TextField(
+                          controller: _gptPromptLanguage,
+                          decoration: const InputDecoration(labelText: '提示词语言'),
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: _saveGptSoVits,
+                            child: const Text('保存 GPT-SoVITS 设置'),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      _TestRow(
+                        label: '测试 TTS 就绪状态',
+                        status: state.ttsTest,
+                        onTest:
+                            ttsEnabled &&
+                                state.ttsTest.phase !=
+                                    VoiceProviderTestPhase.testing
+                            ? () => ref
+                                  .read(voiceProviderSettingsProvider.notifier)
+                                  .testTts()
+                            : null,
+                      ),
+                    ],
                   ),
                 ],
-              ),
-              Text(
-                piperEnabled
-                    ? 'Piper 是用户安装的本地服务。标准预设会在精确的回环地址上探测 /info，并通过 /synthesize 合成 WAV。'
-                    : 'GPT-SoVITS 是用户安装的本地服务。适配器只会向精确的回环地址发送已配置的参考音频和语言字段。',
-              ),
-              if (piperEnabled) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _piperOrigin,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(labelText: 'Piper HTTP 地址'),
-                ),
-                TextField(
-                  controller: _voice,
-                  decoration: const InputDecoration(labelText: '可选的声音名称'),
-                ),
-                TextField(
-                  controller: _speaker,
-                  decoration: const InputDecoration(labelText: '可选的说话人名称'),
-                ),
-                TextField(
-                  controller: _speakerId,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: '可选的说话人 ID'),
-                ),
-                TextField(
-                  controller: _speed,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: '语速（0.5–2.0；1.0 为正常）',
-                    helperText: '数值越大语速越快；Piper length_scale 会在内部转换。',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    onPressed: _savePiper,
-                    child: const Text('保存 Piper 设置'),
-                  ),
-                ),
-              ],
-              if (gptSoVitsEnabled) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _gptOrigin,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: 'GPT-SoVITS HTTP 地址',
-                  ),
-                ),
-                TextField(
-                  controller: _gptReferenceAudio,
-                  decoration: const InputDecoration(
-                    labelText: '参考音频路径',
-                    helperText: '必须是本地用户拥有的绝对路径。',
-                  ),
-                ),
-                TextField(
-                  controller: _gptPromptText,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: '参考提示词文本'),
-                ),
-                TextField(
-                  controller: _gptTextLanguage,
-                  decoration: const InputDecoration(labelText: '文本语言'),
-                ),
-                TextField(
-                  controller: _gptPromptLanguage,
-                  decoration: const InputDecoration(labelText: '提示词语言'),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    onPressed: _saveGptSoVits,
-                    child: const Text('保存 GPT-SoVITS 设置'),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
-              _TestRow(
-                label: '测试 TTS 就绪状态',
-                status: state.ttsTest,
-                onTest:
-                    ttsEnabled &&
-                        state.ttsTest.phase != VoiceProviderTestPhase.testing
-                    ? () => ref
-                          .read(voiceProviderSettingsProvider.notifier)
-                          .testTts()
-                    : null,
-              ),
-              const Divider(height: 28),
-              const Text(
-                '语音交互模式',
-                style: TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
-              DropdownButtonFormField<InteractionMode>(
-                key: const Key('voice-interaction-mode'),
-                initialValue: settings.interactionMode,
-                decoration: const InputDecoration(
-                  labelText: '交互模式',
-                  helperText: '通话模式在一句话预览后发送；指令模式先确认可编辑的转写文本。工作类指令始终按指令模式确认。',
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: InteractionMode.command,
-                    child: Text('指令模式（先确认）'),
-                  ),
-                  DropdownMenuItem(
-                    value: InteractionMode.call,
-                    child: Text('通话模式（预览后发送）'),
-                  ),
-                ],
-                onChanged: (mode) {
-                  if (mode == null) return;
-                  ref
-                      .read(voiceProviderSettingsProvider.notifier)
-                      .saveInteractionMode(mode);
-                },
-              ),
             ],
           ),
         ),
