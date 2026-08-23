@@ -211,54 +211,68 @@ class _VoiceSettingsSheetState extends ConsumerState<_VoiceSettingsSheet> {
               const SizedBox(height: 8),
               const Text('每个来源都有独立的测试。来源测试不会记录文本、音频或凭据。'),
               const Divider(height: 28),
-              const Text(
-                'Hermes',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Hermes 对话是 v0.1.0 的主链路。在下方配置后即可连接；Direct LLM 为延后可选能力，其设置不会改变 Hermes 的权限或提交结果不确定时的恢复流程。',
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => unawaited(_openHermesConversation()),
-                icon: const Icon(Icons.forum_outlined),
-                label: const Text('使用 Hermes 对话（Chat Completions）'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () {
-                  final navigator = Navigator.of(context);
-                  navigator.pop();
-                  showDirectLlmSettingsSheet(navigator.context);
-                },
-                icon: const Icon(Icons.key_outlined),
-                label: const Text('配置 Direct LLM 接口'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                key: const Key('gateway-import-ca-button'),
-                onPressed: _gatewayTrustImportPending
-                    ? null
-                    : _importGatewayTrustCertificate,
-                icon: const Icon(Icons.verified_user_outlined),
-                label: Text(
-                  _gatewayTrustImportPending ? '正在导入受信任的 CA…' : '重新导入受信任的 CA',
+              ExpansionTile(
+                key: const Key('voice-section-connection'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                title: const Text(
+                  '连接',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
-              ),
-              if (_gatewayTrustMessage != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _gatewayTrustMessage!,
-                    key: const Key('gateway-import-ca-message'),
-                    style: TextStyle(
-                      color: _gatewayTrustMessage!.startsWith('已导入')
-                          ? Colors.green
-                          : Theme.of(context).colorScheme.error,
-                    ),
+                subtitle: const Text('Hermes 主链路与可选来源的手动配置。'),
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Hermes 对话是 v0.1.0 的主链路。在下方配置后即可连接；Direct LLM 为延后可选能力，其设置不会改变 Hermes 的权限或提交结果不确定时的恢复流程。',
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => unawaited(_openHermesConversation()),
+                        icon: const Icon(Icons.forum_outlined),
+                        label: const Text('使用 Hermes 对话（Chat Completions）'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          final navigator = Navigator.of(context);
+                          navigator.pop();
+                          showDirectLlmSettingsSheet(navigator.context);
+                        },
+                        icon: const Icon(Icons.key_outlined),
+                        label: const Text('配置 Direct LLM 接口'),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        key: const Key('gateway-import-ca-button'),
+                        onPressed: _gatewayTrustImportPending
+                            ? null
+                            : _importGatewayTrustCertificate,
+                        icon: const Icon(Icons.verified_user_outlined),
+                        label: Text(
+                          _gatewayTrustImportPending
+                              ? '正在导入受信任的 CA…'
+                              : '重新导入受信任的 CA',
+                        ),
+                      ),
+                      if (_gatewayTrustMessage != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            _gatewayTrustMessage!,
+                            key: const Key('gateway-import-ca-message'),
+                            style: TextStyle(
+                              color: _gatewayTrustMessage!.startsWith('已导入')
+                                  ? Colors.green
+                                  : Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ),
+                ],
+              ),
               const Divider(height: 28),
               const Text(
                 '本地 faster-whisper STT',

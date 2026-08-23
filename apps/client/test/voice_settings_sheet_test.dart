@@ -134,7 +134,14 @@ void main() {
       await tester.tap(find.text('Open settings'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Hermes'), findsOneWidget);
+      // 连接类入口收进默认折叠的「连接」分组；先展开再断言可达。
+      await tester.tap(find.byKey(const Key('voice-section-connection')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('gateway-import-ca-button')),
+      );
+
+      expect(find.text('使用 Hermes 对话（Chat Completions）'), findsOneWidget);
       expect(find.text('本地 faster-whisper STT'), findsOneWidget);
       expect(find.text('本地 Piper TTS'), findsOneWidget);
       expect(find.text('配置 Direct LLM 接口'), findsOneWidget);
