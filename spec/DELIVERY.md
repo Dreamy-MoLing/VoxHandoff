@@ -36,7 +36,9 @@
   未配对设备可导入；
 - 消息终态、确认快照、客户端状态机；
 - 真实录音→STT→中文草稿→确认 已在 vivo V2359A 打通（`POST /v1/transcribe
-  200`）。
+  200`）。Android 模拟器复现验证（2026-08-23，Pixel7a_API35）通过：自实现
+  Kotlin AudioRecord 原生桥数据流非零（宿主 `stt_audio_stats bytes=156160`），
+  宿主 HTTPS adapter `POST /v1/transcribe` 200 返回非空中文转写。
 - 旧 Gateway/Node/PostgreSQL 实现已归档冻结，作为未来升级路径。
 
 ## 2. 里程碑
@@ -58,6 +60,11 @@
 - **已完成并合并 main**：M0、S0（契约定案已回写 PRODUCT 5.2 / ARCHITECTURE 2）、M1（Hermes 对话主链路界面与流式传输）、M2（语音双模式 Call/Command 接入，`agent/m2-complete` 已合并）、M3（稳定句播报 + barge-in，`agent/m3-tts-stream`/`agent/m3-voice-loop` 已合并）、M5-SIG（视觉状态机对齐 Hermes 主链路）。
 - **部分就绪**：M4 相关资产（release 签名配置 154f1e9、密钥回退 debug）已提交；实体验收矩阵与 50 次端到端证据待 M6 落地后统一收口。
 - **实施中**：M6 onboarding（design 定稿 2026-08-17 00:02；任务已按 8 项待实施拆包，2026-08-17 启动）。
+- **模拟器录音链路复现收口（2026-08-23，分支 `codex/stt-revival`）**：8月13日
+  真机 `bytes=0` 在当前 HEAD（platform channel 自实现）上**不复现**；宿主侧最终
+  收到 `bytes=156160`，`POST /v1/transcribe 200` 返回非空中文转写，结论与决策
+  见 DECISIONS D-040。模拟器可作为 M2 语音输入的日常回归环境；真机验收矩阵仍由
+  M4 统一收口。
 - **M6 第一/二波完成并合并 main（2026-08-17）**：T1 Companion Bridge 主机侧组件（services/bridge，pairing/凭据/pin/manifest/proxy，23+26 tests）；T2 手机端安全配对（QR 扫描 + Android Keystore P-256 + SPKI pin + 状态机 + 凭据 vault，323+ tests）；T3 Capability Manifest 模型/UI + 裸 TOFU 手动连接（347+ tests）；T4 文档同步（DECISIONS 重建 D-039）；T5 配对契约对齐（Bridge 补手机 status/cancel/自撤销端点，Ed25519 + ECDSA P-256 双算法签名，26/26 bridge tests）。整体 `npm run check` 与 `flutter:check` 全绿（368+ tests）。
 - **M6 剩余**：① 接线真实 `BridgeCapabilityManifestRepository`（当前为占位）；② 真机联调验收（扫码→Keystore→pin→配对→凭据→撤销，需 vivo V2359A）；③ 待实施项 7（PRODUCT.md 4.1 重写为配对流程，联调通过后）；④ 待实施项 8 安全测试收口。
 - **设置页信息架构收敛（codex/ui-declutter 分支，2026-08-23，待合并未 push）**：语音与来源页重构为「语音交互模式置顶平铺 + 连接/STT/TTS 三个默认折叠分组」，首屏可见交互控件 ≈4-5 ≤7；行为零变化——全部 widget Key 只增不减、imports/pubspec 零改动、无新依赖（组内原有控件/顺序/保存与测试逻辑不变）。验证：`flutter analyze` 零 issue、`flutter test` 全绿（369 passed，含更新后的设置页可达性用例）。证据：本地 3 提交 25281f7/da84c21/8c69ada；cross-review 见 worktree `.hermes/plans/review.md`；模拟器自验截图见 worktree `.hermes/plans/ui-screenshots/`。
